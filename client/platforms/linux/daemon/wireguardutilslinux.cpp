@@ -549,16 +549,17 @@ void WireguardUtilsLinux::reassertBypassTraffic(const QList<IPAddress>& prefixes
         LinuxFirewall::allowWildcardAddress(prefix.toString());
     }
     if (!resolver.isNull()) {
-        LinuxFirewall::allowWildcardResolver(resolver.toString());
+        LinuxFirewall::allowWildcardResolver(resolver.toString(), m_resolverPort);
     }
 }
 
-bool WireguardUtilsLinux::allowResolverEndpoint(const QHostAddress& address)
+bool WireguardUtilsLinux::allowResolverEndpoint(const QHostAddress &address, quint16 port)
 {
+    m_resolverPort = port;
     if (!m_firewallActive) {
         return true;
     }
-    if (LinuxFirewall::allowWildcardResolver(address.toString())) {
+    if (LinuxFirewall::allowWildcardResolver(address.toString(), m_resolverPort)) {
         return true;
     }
     return !wildcardFirewallActive();
@@ -567,7 +568,7 @@ bool WireguardUtilsLinux::allowResolverEndpoint(const QHostAddress& address)
 bool WireguardUtilsLinux::revokeResolverEndpoint(const QHostAddress& address)
 {
     if (m_firewallActive) {
-        LinuxFirewall::revokeWildcardResolver(address.toString());
+        LinuxFirewall::revokeWildcardResolver(address.toString(), m_resolverPort);
     }
     return true;
 }

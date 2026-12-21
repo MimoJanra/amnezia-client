@@ -25,6 +25,11 @@ class DnsUtils : public QObject {
     return false;
   };
 
+  virtual bool updateWildcardResolver(const QString &ifname, const QHostAddress &address, quint16 port)
+  {
+      return port == 53 && updateResolvers(ifname, { address });
+  }
+
   virtual bool restoreResolvers() {
     qFatal("Have you forgotten to implement DnsUtils::restoreResolvers?");
     return false;

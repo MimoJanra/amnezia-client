@@ -113,13 +113,9 @@ QByteArray queryFor(quint16 id, const QByteArray &first)
 // Starts `router` on a free loopback port that forwards to `upstreamPort`.
 quint16 startOnLoopback(DnsWildcardRouter &router, quint16 upstreamPort)
 {
-    for (quint16 candidate = 15453; candidate < 15553; ++candidate) {
-        if (router.start({ "*.watched.example" }, { QHostAddress::LocalHost },
-                         QHostAddress::LocalHost, candidate, upstreamPort)) {
-            return candidate;
-        }
-    }
-    return 0;
+    if (!router.start({ "*.watched.example" }, { QHostAddress::LocalHost }, QHostAddress::LocalHost, 0, upstreamPort))
+        return 0;
+    return router.listenPort();
 }
 
 void waitFor(const std::function<bool()> &done, int msec)
@@ -571,14 +567,7 @@ bool TestDnsWildcardRouter::runLiveQuery(quint8 extendedRcode, int *learned,
     const quint16 resolverPort = resolver.localPort();
 
     DnsWildcardRouter router;
-    quint16 listenPort = 0;
-    for (quint16 candidate = 15353; candidate < 15453; ++candidate) {
-        if (router.start({ "*.watched.example" }, { QHostAddress::LocalHost },
-                         QHostAddress::LocalHost, candidate, resolverPort)) {
-            listenPort = candidate;
-            break;
-        }
-    }
+    const quint16 listenPort = startOnLoopback(router, resolverPort);
     if (listenPort == 0) {
         return false;
     }

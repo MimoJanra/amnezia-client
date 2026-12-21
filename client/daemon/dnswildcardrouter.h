@@ -95,6 +95,10 @@ class DnsWildcardRouter final : public QObject {
   void stop();
 
   bool isRunning() const { return m_udp != nullptr; }
+  quint16 listenPort() const
+  {
+      return m_udp ? m_udp->localPort() : 0;
+  }
   QHostAddress listenAddress() const { return m_listenAddress; }
 
   bool matchesConfiguration(const QStringList& canonicalPatterns,

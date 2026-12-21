@@ -433,7 +433,7 @@ bool DnsWildcardRouter::start(const QStringList& canonicalPatterns,
   }
 
   auto tcp = new QTcpServer(this);
-  if (!tcp->listen(listenAddress, port)) {
+  if (!tcp->listen(listenAddress, udp->localPort())) {
     logger.error() << "Failed to listen on TCP:" << tcp->errorString();
     delete tcp;
     udp->close();
