@@ -42,7 +42,7 @@ class LinuxDaemon final : public Daemon {
   // and RTA_GATEWAY are IPv4), so learned IPv6 addresses stay in the tunnel.
   bool supportsIPv6ExclusionRoutes() const override { return false; }
   bool allowResolverEndpoint(const QHostAddress& address) override {
-    return m_wgutils ? m_wgutils->allowResolverEndpoint(address) : true;
+    return m_wgutils ? m_wgutils->allowResolverEndpoint(address, m_dnsWildcardRouter->listenPort()) : true;
   }
   bool revokeResolverEndpoint(const QHostAddress& address) override {
     return m_wgutils ? m_wgutils->revokeResolverEndpoint(address) : true;

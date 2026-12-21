@@ -44,7 +44,7 @@ public:
     bool revokeBypassTraffic(const IPAddress& prefix);
     bool revokeAllBypassTraffic();
     void reassertBypassTraffic(const QList<IPAddress>& prefixes, const QHostAddress& resolver);
-    bool allowResolverEndpoint(const QHostAddress& address);
+    bool allowResolverEndpoint(const QHostAddress &address, quint16 port);
     bool revokeResolverEndpoint(const QHostAddress& address);
 signals:
     void backendFailure();
@@ -65,6 +65,7 @@ private:
     LinuxRouteMonitor* m_rtmonitor = nullptr;
     // True while the kill switch firewall installed by this interface is up.
     bool m_firewallActive = false;
+    quint16 m_resolverPort = 53;
 };
 
 #endif  // WIREGUARDUTILSLINUX_H

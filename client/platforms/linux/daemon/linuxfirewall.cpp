@@ -471,15 +471,15 @@ static QString iptablesFor(const QString& address)
 
 // Idempotent: a rule that is already there is not added twice, so the daemon
 // can re-assert permits after the firewall was rebuilt.
-static QString checkThenAppend(const QString& program, const QString& rule)
+bool LinuxFirewall::ensureWildcardRule(const QString &program, const QStringList &rule)
 {
-    return QStringLiteral("%1 -C %2 2> /dev/null || %1 -A %2").arg(program, rule);
+    return executeIptables(program, QStringList { "-C" } + rule, true) == 0
+            || executeIptables(program, QStringList { "-A" } + rule) == 0;
 }
 
-bool LinuxFirewall::allowWildcardAddress(const QString& address)
+bool LinuxFirewall::allowWildcardAddress(const QString &address)
 {
-    return execute(checkThenAppend(iptablesFor(address),
-        QStringLiteral("%1 -d %2 -j ACCEPT").arg(wildcardChain(), address))) == 0;
+    return ensureWildcardRule(iptablesFor(address), { wildcardChain(), "-d", address, "-j", "ACCEPT" });
 }
 
 bool LinuxFirewall::revokeWildcardAddress(const QString& address)
@@ -489,26 +489,28 @@ bool LinuxFirewall::revokeWildcardAddress(const QString& address)
          QStringLiteral("-j"), QStringLiteral("ACCEPT")}, true) == 0;
 }
 
-bool LinuxFirewall::allowWildcardResolver(const QString& address)
+bool LinuxFirewall::allowWildcardResolver(const QString &address, quint16 port)
 {
     const QString program = iptablesFor(address);
     bool ok = true;
     for (const QString& proto : {QStringLiteral("udp"), QStringLiteral("tcp")}) {
-        ok = execute(checkThenAppend(program,
-            QStringLiteral("%1 -d %2 -p %3 --dport 53 -j ACCEPT")
-                .arg(wildcardChain(), address, proto))) == 0 && ok;
+        ok = ensureWildcardRule(
+                     program,
+                     { wildcardChain(), "-d", address, "-p", proto, "--dport", QString::number(port), "-j", "ACCEPT" })
+                && ok;
     }
     return ok;
 }
 
-bool LinuxFirewall::revokeWildcardResolver(const QString& address)
+bool LinuxFirewall::revokeWildcardResolver(const QString &address, quint16 port)
 {
     const QString program = iptablesFor(address);
     for (const QString& proto : {QStringLiteral("udp"), QStringLiteral("tcp")}) {
         executeIptables(program,
-            {QStringLiteral("-D"), wildcardChain(), QStringLiteral("-d"), address,
-             QStringLiteral("-p"), proto, QStringLiteral("--dport"), QStringLiteral("53"),
-             QStringLiteral("-j"), QStringLiteral("ACCEPT")}, true);
+                        { QStringLiteral("-D"), wildcardChain(), QStringLiteral("-d"), address, QStringLiteral("-p"),
+                          proto, QStringLiteral("--dport"), QString::number(port), QStringLiteral("-j"),
+                          QStringLiteral("ACCEPT") },
+                        true);
     }
     return true;
 }
@@ -569,6 +571,8 @@ int LinuxFirewall::executeIptables(const QString &program, const QStringList &ar
     p.closeWriteChannel();
 
     int exitCode = waitForExitCode(p);
+    if (args.contains(wildcardChain()))
+        return exitCode;
     auto out = p.readAllStandardOutput().trimmed();
     auto err = p.readAllStandardError().trimmed();
     if ((exitCode != 0 || !err.isEmpty()) && !ignoreErrors)

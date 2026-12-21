@@ -231,16 +231,16 @@ void LinuxRouteMonitor::nlsockReady() {
 
 static bool buildAllowedIp(wg_allowedip* ip,
                                          const IPAddress& prefix) {
-    const char* addrString = qPrintable(prefix.address().toString());
+    const QByteArray addrString = prefix.address().toString().toLatin1();
     if (prefix.type() == QAbstractSocket::IPv4Protocol) {
     ip->family = AF_INET;
     ip->cidr = prefix.prefixLength();
-    return inet_pton(AF_INET, addrString, &ip->ip4) == 1;
+    return inet_pton(AF_INET, addrString.constData(), &ip->ip4) == 1;
     }
     if (prefix.type() == QAbstractSocket::IPv6Protocol) {
     ip->family = AF_INET6;
     ip->cidr = prefix.prefixLength();
-    return inet_pton(AF_INET6, addrString, &ip->ip6) == 1;
+    return inet_pton(AF_INET6, addrString.constData(), &ip->ip6) == 1;
     }
     return false;
 }

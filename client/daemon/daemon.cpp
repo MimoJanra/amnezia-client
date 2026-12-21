@@ -195,8 +195,8 @@ bool Daemon::maybeUpdateResolvers(const InterfaceConfig& config) {
     }
 
     if (m_dnsWildcardRouter && m_dnsWildcardRouter->isRunning()) {
-      resolvers =
-          QList<QHostAddress>({ m_dnsWildcardRouter->listenAddress() });
+      return dnsutils()->updateWildcardResolver(wgutils()->interfaceName(), m_dnsWildcardRouter->listenAddress(),
+                                                m_dnsWildcardRouter->listenPort());
     }
 
     if (!dnsutils()->updateResolvers(wgutils()->interfaceName(), resolvers)) {
@@ -328,7 +328,13 @@ void Daemon::reconcileDnsWildcardRouter(const InterfaceConfig& config) {
   m_wildcardRoutes.setReserved(reserved, reservedSubnets);
   m_wildcardPatterns = patterns;
 
-  if (!m_dnsWildcardRouter->start(patterns, upstreams, listenAddress)) {
+  bool started = m_dnsWildcardRouter->start(patterns, upstreams, listenAddress);
+#ifdef MZ_LINUX
+  if (!started) {
+    started = m_dnsWildcardRouter->start(patterns, upstreams, listenAddress, 0);
+  }
+#endif
+  if (!started) {
     logger.warning() << "Could not observe DNS, wildcard sites are inactive";
     return;
   }

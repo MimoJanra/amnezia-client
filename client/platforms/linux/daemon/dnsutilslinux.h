@@ -20,6 +20,7 @@ class DnsUtilsLinux final : public DnsUtils {
   ~DnsUtilsLinux();
   bool updateResolvers(const QString& ifname,
                        const QList<QHostAddress>& resolvers) override;
+  bool updateWildcardResolver(const QString &ifname, const QHostAddress &address, quint16 port) override;
   bool restoreResolvers() override;
 
  private:

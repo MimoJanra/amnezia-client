@@ -8,6 +8,7 @@
 
 #include <QDBusVariant>
 #include <QtDBus/QtDBus>
+#include <QtEndian>
 
 #include "leakdetector.h"
 #include "logger.h"
@@ -20,6 +21,30 @@ constexpr const char* DBUS_PROPERTY_INTERFACE =
 
 namespace {
 Logger logger("DnsUtilsLinux");
+
+struct ResolverEndpoint
+{
+    QByteArray address;
+    quint16 port = 0;
+};
+
+QDBusArgument &operator<<(QDBusArgument &args, const ResolverEndpoint &endpoint)
+{
+    args.beginStructure();
+    args << int(AF_INET) << endpoint.address << endpoint.port << QString();
+    args.endStructure();
+    return args;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &args, ResolverEndpoint &endpoint)
+{
+    int family;
+    QString name;
+    args.beginStructure();
+    args >> family >> endpoint.address >> endpoint.port >> name;
+    args.endStructure();
+    return args;
+}
 }
 
 DnsUtilsLinux::DnsUtilsLinux(QObject* parent) : DnsUtils(parent) {
@@ -62,6 +87,32 @@ bool DnsUtilsLinux::updateResolvers(const QString& ifname,
   setLinkDefaultRoute(m_ifindex, true);
   updateLinkDomains();
   return true;
+}
+
+bool DnsUtilsLinux::updateWildcardResolver(const QString &ifname, const QHostAddress &address, quint16 port)
+{
+    m_ifindex = if_nametoindex(qPrintable(ifname));
+    if (m_ifindex <= 0)
+        return false;
+
+    QDBusMessage reply;
+    if (port == 53) {
+        reply = m_resolver->call("SetLinkDNS", m_ifindex, QVariant::fromValue(DnsResolverList { address }));
+    } else {
+        qDBusRegisterMetaType<ResolverEndpoint>();
+        qDBusRegisterMetaType<QList<ResolverEndpoint>>();
+        const quint32 ip = qToBigEndian(address.toIPv4Address());
+        const QList<ResolverEndpoint> endpoints { { QByteArray(reinterpret_cast<const char *>(&ip), sizeof(ip)), port } };
+        reply = m_resolver->call("SetLinkDNSEx", m_ifindex, QVariant::fromValue(endpoints));
+    }
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        logger.error() << "Unable to configure the wildcard DNS resolver" << reply.errorName();
+        return false;
+    }
+
+    setLinkDefaultRoute(m_ifindex, true);
+    updateLinkDomains();
+    return true;
 }
 
 bool DnsUtilsLinux::restoreResolvers() {

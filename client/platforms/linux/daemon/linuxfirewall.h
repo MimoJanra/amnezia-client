@@ -82,6 +82,7 @@ private:
     static void setupTrafficSplitting();
     static void teardownTrafficSplitting();
     static int execute(const QString& command, bool ignoreErrors = false);
+    static bool ensureWildcardRule(const QString &program, const QStringList &rule);
     static int executeIptables(const QString& program, const QStringList& args, bool ignoreErrors = false);
 private:
     // Chain names
@@ -104,8 +105,8 @@ public:
     // removed individually so a new DNS answer costs one iptables call.
     static bool allowWildcardAddress(const QString& address);
     static bool revokeWildcardAddress(const QString& address);
-    static bool allowWildcardResolver(const QString& address);
-    static bool revokeWildcardResolver(const QString& address);
+    static bool allowWildcardResolver(const QString &address, quint16 port);
+    static bool revokeWildcardResolver(const QString &address, quint16 port);
     static void flushWildcard();
 };
 
